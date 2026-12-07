@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Goyda</title>
+    <style>
+        body{
+            background-color: rgb(0, 0, 0);
+            color: rgb(144, 15, 218);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+<h1>
+    
+    Глаз с сердечком 
+
+</h1>
+<!-- <img src="Глаз_сердце.png"> -->
+
+<canvas id="scene" width="1100" height="800"></canvas>
+
+<script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const width = canvas.width;
+    const height = canvas.height;
+    const cx = width / 2;
+    const cy = height / 2 + 20;
+
+    let mouseX = cx;
+    let mouseY = cy;
+    let pulsePhase = 0.0;
+
+    // Отслеживаем движение мыши по холсту
+    canvas.addEventListener("mousemove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouseX = e.clientX - rect.left;
+        mouseY = e.clientY - rect.top;
+    });
+
+    const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    const randUniform = (min, max) => Math.random() * (max - min) + min;
+    const randDigit = () => String(randInt(0, 9));
+
+    // Настройки фоновой «Матрицы» (с твоими символами)
+    const chars = "01psokdfsmdlmf;szpokpaslkdmpgf][454674357A687S6D5@#$%&*";
+    const fontSize = 14;
+    const columns = Math.floor(width / fontSize);
+    const randChar = () => chars[Math.floor(Math.random() * chars.length)];
+
+    const drops = Array.from({ length: columns }, () => ({
+        y: randInt(-height, 0),
+        speed: randUniform(4, 11),
+        length: randInt(8, 22),
+        chars: Array.from({ length: 25 }, randChar)
+    }));
+
+    // Сетка точек для радужки из цифр
+    const irisPoints = [];
+    for (let r = 14; r < 86; r += 11) {
+        const count = Math.floor((2 * Math.PI * r) / 10);
+        for (let k = 0; k < count; k++) {
+            const ang = (k / count) * 2 * Math.PI;
+            irisPoints.push({
+                dx: r * Math.cos(ang),
+                dy: r * 1.15 * Math.sin(ang),
+                digit: randDigit(),
+                r: r
+            });
+        }
+    }
+
+    // Сетка точек для сердечка из цифр
+    const heartDigits = [];
+    for (const s of [0.45, 0.85, 1.25, 1.65]) {
+        const steps = Math.floor(28 * s) + 8;
+        for (let k = 0; k < steps; k++) {
+            const t = (k / steps) * 2 * Math.PI;
+            const hx = 16 * Math.pow(Math.sin(t), 3) * s;
+            const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s;
+            heartDigits.push({ hx, hy, digit: randDigit() });
+        }
+    }
+
+    const upperLash = Array.from({ length: 96 }, randDigit);
+    const lowerLash = Array.from({ length: 38 }, randDigit);
+    const creaseLash = Array.from({ length: 32 }, randDigit);
+
+    function isInsideEyelids(x, y) {
+        if (x < cx - 165 || x > cx + 170) return false;
+        const tUp = (x - (cx - 165)) / 335.0;
+        const yTop = cy - 112 * Math.sin(Math.PI * Math.pow(tUp, 0.85)) + 15 * Math.pow(tUp, 2);
+
+        if (x < cx - 155 || x > cx + 160) {
+            return y >= yTop && y <= cy + 10;
+        }
+        const tLow = (x - (cx - 155)) / 315.0;
+        const yBot = cy + 66 * Math.sin(Math.PI * tLow);
+        return yTop <= y && y <= yBot;
+    }
+
+    function drawMatrix() {
+        ctx.font = `bold ${fontSize}px Consolas, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (let colIdx = 0; colIdx < drops.length; colIdx++) {
+            const drop = drops[colIdx];
+            const x = colIdx * fontSize + fontSize / 2;
+
+            if (Math.random() < 0.35) {
+                drop.chars[randInt(0, drop.chars.length - 1)] = randChar();
+            }
+
+            for (let i = 0; i < drop.length; i++) {
+                const charY = drop.y - i * fontSize;
+                if (charY > -fontSize && charY < height + fontSize) {
+                    if (isInsideEyelids(x, charY)) continue;
+
+                    let color = "#003b00";
+                    if (i === 0) color = "#d5ffdc";
+                    else if (i < 4) color = "#1C0C52";
+                    else if (i < 10) color = "#742499";
+
+                    ctx.fillStyle = color;
+                    ctx.fillText(drop.chars[i % drop.chars.length], x, charY);
+                }
+            }
+
+            drop.y += drop.speed;
+            if (drop.y - drop.length * fontSize > height) {
+                drop.y = randInt(-150, -20);
+                drop.speed = randUniform(4, 11);
+            }
+        }
+    }
+
+    function drawScene() {
+        ctx.clearRect(0, 0, width, height);
+        drawMatrix();
+
+        // Смещение зрачка за курсором
+        const baseY = cy - 12;
+        const offsetX = Math.max(-68.0, Math.min(68.0, (mouseX - cx) * 0.32));
+        const offsetY = Math.max(-65.0, Math.min(42.0, (mouseY - baseY) * 0.35));
+        const ix = cx + offsetX;
+        const iy = baseY + offsetY;
+
+        // 1. Радужка из цифр
+        ctx.font = "bold 10px Consolas, monospace";
+        for (const pt of irisPoints) {
+            if (Math.random() < 0.15) pt.digit = randDigit();
+            const px = ix + pt.dx;
+            const py = iy + pt.dy;
+
+            if (!isInsideEyelids(px, py)) continue;
+            if (Math.hypot(pt.dx, pt.dy) < 34) continue;
+
+            if (pt.dx >= -52 && pt.dx <= -18 && pt.dy >= -56 && pt.dy <= -20) {
+                ctx.fillStyle = "#ffffff";
+            } else if (pt.r >= 70) {
+                ctx.fillStyle = "#00ff41";
+            } else if (pt.dy > 25) {
+                ctx.fillStyle = "#76ff03";
+            } else {
+                ctx.fillStyle = "#00a828";
+            }
+            ctx.fillText(pt.digit, px, py);
+        }
+
+        // 2. Пульсирующее красное сердечко в зрачке
+        pulsePhase += 0.14;
+        const pulse = 1.0 + 0.14 * Math.sin(pulsePhase);
+        ctx.font = "bold 9px Consolas, monospace";
+        ctx.fillStyle = "#ff1744";
+        for (const hd of heartDigits) {
+            if (Math.random() < 0.25) hd.digit = randDigit();
+            const hx = ix + hd.hx * pulse;
+            const hy = iy + hd.hy * pulse;
+            if (isInsideEyelids(hx, hy)) {
+                ctx.fillText(hd.digit, hx, hy);
+            }
+        }
+
+        // 3. Аниме-контур глаза и ресницы из цифр
+        ctx.font = "bold 13px Consolas, monospace";
+        for (let i = 0; i < upperLash.length; i++) {
+            if (Math.random() < 0.2) upperLash[i] = randDigit();
+            const row = i % 2;
+            const t = Math.floor(i / 2) / (upperLash.length / 2 - 1);
+            let lx = cx - 168 + t * 355;
+            let ly = cy - 112 * Math.sin(Math.PI * Math.pow(Math.min(t, 1.0), 0.85)) + 15 * Math.pow(t, 2) - row * 10;
+            if (i % 8 === 0 && t > 0.2 && t < 0.9) {
+                ly -= 10;
+                lx += 6;
+            }
+            ctx.fillStyle = row === 0 ? "#d5ffdc" : "#00ff41";
+            ctx.fillText(upperLash[i], lx, ly);
+        }
+
+        ctx.font = "bold 11px Consolas, monospace";
+        ctx.fillStyle = "#502b70";
+        for (let i = 0; i < creaseLash.length; i++) {
+            if (Math.random() < 0.15) creaseLash[i] = randDigit();
+            const t = i / (creaseLash.length - 1);
+            const kx = cx - 125 + t * 265;
+            const ky = cy - 136 * Math.sin(Math.PI * Math.pow(t, 0.85)) - 6;
+            ctx.fillText(creaseLash[i], kx, ky);
+        }
+
+        ctx.fillStyle = "#00ff41";
+        for (let i = 0; i < lowerLash.length; i++) {
+            if (Math.random() < 0.18) lowerLash[i] = randDigit();
+            const t = i / (lowerLash.length - 1);
+            const bx = cx - 145 + t * 295;
+            let by = cy + 66 * Math.sin(Math.PI * t);
+            if (i % 6 === 0 && t > 0.15 && t < 0.85) by += 8;
+            ctx.fillText(lowerLash[i], bx, by);
+        }
+
+        // 4. Место для надписи сверху (замени " " на свой текст при желании)
+        const topText = " ";
+        ctx.font = "bold 28px Consolas, monospace";
+        ctx.fillStyle = "#6e18b0";
+        for (const [dxS, dyS] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) {
+            ctx.fillText(topText, cx + dxS, 48 + dyS);
+        }
+        ctx.fillStyle = "#7b00ff";
+        ctx.fillText(topText, cx, 48);
+
+        setTimeout(() => requestAnimationFrame(drawScene), 25);
+    }
+        drawScene();
+</script>
+
+</body>
+</html>
